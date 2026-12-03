@@ -4,6 +4,7 @@ import threading
 from io import BytesIO
 
 import numpy as np
+import pytest
 
 from igor2.binarywave import load as loadibw
 from igor2.packed import load as loadpxp
@@ -76,6 +77,21 @@ def _run_concurrent_workload(worker_count, iterations_per_worker, task):
         thread.join()
 
     assert not errors, "\n".join(errors[:10])
+
+
+@pytest.mark.parametrize("initial_byte_order", ["<", ">", "="])
+@pytest.mark.parametrize("name", ["polar-graphs-demo.pxp",
+                                  "igor8-long-folder-names.pxp",
+                                  "igor8-real-long-wave-sanitized.pxp"])
+def test_pxp_initial_byte_order(name, initial_byte_order):
+    # The first records of these little-endian files have a zero version,
+    # so the byte order cannot be guessed from it; loading must still work
+    # whatever the initial (or native) byte order is.
+    reference = loadpxp(data_dir / name, initial_byte_order="<")[0]
+    records = loadpxp(data_dir / name,
+                      initial_byte_order=initial_byte_order)[0]
+    assert len(records) == len(reference)
+    assert [r.header for r in records] == [r.header for r in reference]
 
 
 def test_pxp():

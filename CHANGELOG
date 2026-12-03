@@ -1,4 +1,7 @@
 Unreleased
+ - fix: load packed experiment files on big-endian hosts, and with a
+   non-native initial_byte_order
+ - tests: normalise little-endian dtypes in dump comparisons
  - fix: allow CLI file dumps without the optional matplotlib dependency
  - tests: cover CLI output and optional plotting (#13)
 0.5.16
