@@ -69,6 +69,8 @@ def assert_equal_dump_no_whitespace_no_byte(data_a, data_b):
             ["float64", "float"],
             ["'>f4'", "float"],
             ["'>f8'", "float"],
+            ["'<f4'", "float"],
+            ["'<f8'", "float"],
             ["'float'", "float"],
         ]:
             x = x.replace(old, new)
