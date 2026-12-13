@@ -1,9 +1,9 @@
 """Read IGOR Packed Experiment files into records."""
 import logging
+import sys as _sys
 
 from .struct import Structure as _Structure
 from .struct import Field as _Field
-from .util import byte_order as _byte_order
 from .util import need_to_reorder_bytes as _need_to_reorder_bytes
 from .util import _bytes
 from .record import RECORD_TYPE as _RECORD_TYPE
@@ -47,6 +47,29 @@ def setup_packed_file_record_header(byte_order='@'):
         byte_order=byte_order)
     record_header.setup()
     return record_header
+
+
+def _explicit_byte_order(byte_order):
+    """Return '<' or '>' for any struct byte order character."""
+    if byte_order in ('@', '='):
+        return '<' if _sys.byteorder == 'little' else '>'
+    if byte_order == '!':
+        return '>'
+    return byte_order
+
+
+def _swapped_byte_order(byte_order):
+    return '>' if _explicit_byte_order(byte_order) == '<' else '<'
+
+
+def _plausible_header(header):
+    """Whether a record header looks like it was unpacked in the right order.
+
+    All known record types are small numbers; read with the wrong byte
+    order they end up >= 256 (or the data size becomes negative).
+    """
+    return ((header['recordType'] & PACKEDRECTYPE_MASK) < 0x100
+            and header['numDataBytes'] >= 0)
 
 
 def load(filename, strict=True, ignore_unknown=True, initial_byte_order=None):
@@ -94,9 +117,27 @@ def load(filename, strict=True, ignore_unknown=True, initial_byte_order=None):
                      ).format(len(b), header_struct.size))
             logger.debug('reading a new packed experiment file record')
             header = header_struct.unpack_from(b)
+            if not byte_order and not _plausible_header(header):
+                # The first records (e.g. type 11-13) can have a zero
+                # version, which tells nothing about the byte order; try the
+                # other byte order before giving up.
+                swapped = _swapped_byte_order(initial_byte_order)
+                swapped_header = setup_packed_file_record_header(
+                    byte_order=swapped).unpack_from(b)
+                if _plausible_header(swapped_header):
+                    logger.debug('implausible record header %s, switching '
+                                 'initial byte order to %s', header, swapped)
+                    initial_byte_order = swapped
+                    header = swapped_header
             if header['version'] and not byte_order:
+                # need_to_reorder is relative to the order the header was
+                # read with, which is not necessarily the native one
                 need_to_reorder = _need_to_reorder_bytes(header['version'])
-                byte_order = initial_byte_order = _byte_order(need_to_reorder)
+                if need_to_reorder:
+                    byte_order = _swapped_byte_order(initial_byte_order)
+                else:
+                    byte_order = _explicit_byte_order(initial_byte_order)
+                initial_byte_order = byte_order
                 logger.debug(
                     'get byte order from version: %s (reorder? %s)',
                     byte_order, need_to_reorder)
