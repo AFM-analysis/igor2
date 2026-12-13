@@ -1,4 +1,4 @@
-Unreleased
+0.5.17
  - fix: allow CLI file dumps without the optional matplotlib dependency
  - fix: load packed experiment files on big-endian hosts, and with a
    non-native initial_byte_order (#36)
