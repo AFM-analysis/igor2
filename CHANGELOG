@@ -1,9 +1,13 @@
 Unreleased
- - fix: load packed experiment files on big-endian hosts, and with a
-   non-native initial_byte_order
- - tests: normalise little-endian dtypes in dump comparisons
  - fix: allow CLI file dumps without the optional matplotlib dependency
+ - fix: load packed experiment files on big-endian hosts, and with a
+   non-native initial_byte_order (#36)
+ - fix: parse records that precede the first versioned record of a packed
+   experiment file in the file's byte order instead of the native one (#37)
  - tests: cover CLI output and optional plotting (#13)
+ - tests: normalise little-endian dtypes in dump comparisons (#36)
+ - tests: compare record contents and filesystems when loading packed
+   experiment files with different initial byte orders (#37)
 0.5.16
  - fix: read Igor Pro 8 binary wave version 7 long wave names (#32)
 0.5.15

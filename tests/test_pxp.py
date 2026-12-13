@@ -79,6 +79,25 @@ def _run_concurrent_workload(worker_count, iterations_per_worker, task):
     assert not errors, "\n".join(errors[:10])
 
 
+def _record_summary(record):
+    """Hashable summary of what a packed experiment record contains"""
+    summary = [record.header, record.byte_order, type(record).__name__]
+    if hasattr(record, "wave"):
+        summary.append(_array_fingerprint(record.wave["wave"]["wData"]))
+    if hasattr(record, "namespace"):
+        summary.append(sorted(repr(item) for item in record.namespace.items()))
+    if hasattr(record, "null_terminated_text"):
+        summary.append(record.null_terminated_text)
+    return summary
+
+
+def _filesystem_summary(filesystem):
+    """Nested keys of a packed experiment filesystem"""
+    return {key: _filesystem_summary(value) if isinstance(value, dict)
+            else type(value).__name__
+            for key, value in filesystem.items()}
+
+
 @pytest.mark.parametrize("initial_byte_order", ["<", ">", "="])
 @pytest.mark.parametrize("name", ["polar-graphs-demo.pxp",
                                   "igor8-long-folder-names.pxp",
@@ -86,12 +105,15 @@ def _run_concurrent_workload(worker_count, iterations_per_worker, task):
 def test_pxp_initial_byte_order(name, initial_byte_order):
     # The first records of these little-endian files have a zero version,
     # so the byte order cannot be guessed from it; loading must still work
-    # whatever the initial (or native) byte order is.
-    reference = loadpxp(data_dir / name, initial_byte_order="<")[0]
-    records = loadpxp(data_dir / name,
-                      initial_byte_order=initial_byte_order)[0]
-    assert len(records) == len(reference)
-    assert [r.header for r in records] == [r.header for r in reference]
+    # whatever the initial (or native) byte order is. ("=" only differs
+    # from "<" on big-endian hosts.)
+    ref_records, ref_fs = loadpxp(data_dir / name, initial_byte_order="<")
+    records, filesystem = loadpxp(data_dir / name,
+                                  initial_byte_order=initial_byte_order)
+    assert len(records) == len(ref_records)
+    assert ([_record_summary(r) for r in records]
+            == [_record_summary(r) for r in ref_records])
+    assert _filesystem_summary(filesystem) == _filesystem_summary(ref_fs)
 
 
 def test_pxp():
@@ -368,6 +390,22 @@ def test_version7_real_long_wave_record():
     data = np.asarray(wave['wData'], dtype='<f4').tobytes()
     assert hashlib.sha256(data).hexdigest() == (
         'a3032a2da31db68d73885c5361867ad260493758b62aa70a9bfb5b04a4581ccb')
+
+
+@pytest.mark.parametrize("initial_byte_order", ["<", ">", "="])
+@pytest.mark.parametrize("order", ["<", ">"])
+def test_long_folder_name_before_byte_order_known(order, initial_byte_order):
+    # Only records with a version tell the byte order. A long folder name
+    # record (version 0) at the start must still be parsed in the order of
+    # the file and not in the native one.
+    name = b'X6_This is very_long_object_name_which_is_allowed'
+    blob = _pxp_record(
+        101, 0, struct.pack(order + 'I', len(name)) + name, order)
+    blob += _pxp_record(10, 0, b'', order)
+    records, filesystem = loadpxp(BytesIO(blob),
+                                  initial_byte_order=initial_byte_order)
+    assert filesystem['root'] == {name: {}}
+    assert [r.byte_order for r in records] == [order, order]
 
 
 def test_long_folder_name_rejects_bad_length():
