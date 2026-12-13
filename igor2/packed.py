@@ -161,7 +161,13 @@ def load(filename, strict=True, ignore_unknown=True, initial_byte_order=None):
                                ] and not ignore_unknown:
                 raise KeyError('unkown record type {}'.format(
                     header['recordType']))
-            records.append(record_type(header, data, byte_order=byte_order))
+            # Until a record with a version field shows the byte order,
+            # use the order the headers were read with (not None, which
+            # record parsers would take as the native byte order).
+            records.append(record_type(
+                header, data,
+                byte_order=byte_order or _explicit_byte_order(
+                    initial_byte_order)))
     finally:
         logger.debug('finished loading %s records from %s',
                      len(records), filename)
