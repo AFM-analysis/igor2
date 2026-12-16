@@ -1,5 +1,6 @@
 """Test the CLI entry points."""
 from pathlib import Path
+import subprocess
 import sys
 from unittest.mock import Mock
 
@@ -58,6 +59,24 @@ def test_packedscript(to_file, no_matplotlib, monkeypatch, capsys, tmp_path):
     assert output.startswith("[<UnknownRecord-11 ")
     assert output.count("<WaveRecord ") == 8
     assert output.endswith(">]\n")
+
+
+@pytest.mark.parametrize("command,filename", COMMANDS)
+@pytest.mark.parametrize("args", [[], ["-f", "-"]])
+def test_binary_stdin(command, filename, args):
+    result = subprocess.run(
+        [sys.executable, "-m", command.__name__, *args],
+        input=(DATA / filename).read_bytes(),
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+
+    if command is igorbinarywave:
+        assert result.stdout.splitlines() == [b"5", b"4", b"3", b"2", b"1"]
+    else:
+        assert result.stdout.startswith(b"[<UnknownRecord-11 ")
+        assert result.stdout.count(b"<WaveRecord ") == 8
+        assert result.stdout.rstrip().endswith(b">]")
 
 
 def test_empty_packedscript(no_matplotlib, monkeypatch, capsys, tmp_path):

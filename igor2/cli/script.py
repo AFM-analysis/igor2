@@ -31,7 +31,7 @@ class Script (object):
             version='%(prog)s {}'.format(__version__))
         self.parser.add_argument(
             '-f', '--infile', metavar='FILE', default='-',
-            help='input {}'.format(filetype))
+            help='input {}, or - for standard input'.format(filetype))
         self.parser.add_argument(
             '-o', '--outfile', metavar='FILE', default='-',
             help='file for ASCII output')
@@ -46,7 +46,7 @@ class Script (object):
     def run(self, *args, **kwargs):
         args = self.parser.parse_args(*args, **kwargs)
         if args.infile == '-':
-            args.infile = _sys.stdin
+            args.infile = getattr(_sys.stdin, "buffer", _sys.stdin)
         if args.outfile == '-':
             args.outfile = _sys.stdout
         if args.verbose > 1:
