@@ -39,6 +39,27 @@ def version7_from_version5(source, name, order, replace_bname=True):
     return bytes(data)
 
 
+def retyped_version5(source, values, wave_type, order):
+    """Return version 5 bytes with the float32 samples replaced.
+
+    ``values`` must have as many points as the source wave. They are
+    written in byte order ``order`` and ``wave_type`` is stored in the
+    wave header, with ``wfmSize`` adjusted to the new sample size.
+    """
+    data = bytearray(source)
+    values = _numpy.asarray(values)
+    npnts = struct.unpack(order + 'i', data[76:80])[0]
+    if struct.unpack(order + 'h', data[80:82])[0] != 2:
+        raise ValueError('source is not a float32 wave')
+    if len(values) != npnts:
+        raise ValueError((len(values), npnts))
+    payload = values.astype(values.dtype.newbyteorder(order)).tobytes()
+    data[4:8] = struct.pack(order + 'i', 320 + len(payload))
+    data[80:82] = struct.pack(order + 'h', wave_type)
+    data[384:384 + 4 * npnts] = payload
+    return bytes(data)
+
+
 class NumpyPrettyPrinter(PrettyPrinter):
     def format(self, object, context, maxlevels, level):
         if isinstance(object, _numpy.ndarray):

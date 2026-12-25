@@ -36,6 +36,9 @@ complexUInt16 = _numpy.dtype(
     [('real', _numpy.uint16), ('imag', _numpy.uint16)])
 complexUInt32 = _numpy.dtype(
     [('real', _numpy.uint32), ('imag', _numpy.uint32)])
+complexInt64 = _numpy.dtype([('real', _numpy.int64), ('imag', _numpy.int64)])
+complexUInt64 = _numpy.dtype(
+    [('real', _numpy.uint64), ('imag', _numpy.uint64)])
 
 
 class StaticStringField (_DynamicField):
@@ -108,6 +111,11 @@ TYPE_TABLE = {        # (key: integer flag, value: numpy dtype)
     0x51: complexUInt16,
     0x60: _numpy.uint32,
     0x61: complexUInt32,
+    0x80: _numpy.int64,  # NT_I64, 64 bit integer numbers. Requires Igor
+                      # Pro 7.0 or later.
+    0x81: complexInt64,
+    0xC0: _numpy.uint64,
+    0xC1: complexUInt64,
 }
 
 # From wave.h
