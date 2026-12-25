@@ -46,6 +46,18 @@ class ListedDynamicStrDataField(_DynamicStringField, ListedStaticStringField):
         parent_data = self._get_structure_data(parents, data, parent_structure)
         return parent_data[-1][self._size_field]
 
+    def pre_unpack(self, parents, data):
+        self.data_size = max(self._get_size_data(parents, data), 0)
+
+    def unpack(self, stream):
+        # Read the string at once. Unpacking it character by character
+        # needs a lot of memory for the long strings of version 2.
+        data = stream.read(self.data_size)
+        if len(data) < self.data_size:
+            raise ValueError('not enough data to unpack {} ({} < {})'.format(
+                self, len(data), self.data_size))
+        return data
+
 
 class DynamicVarDataField(_DynamicField):
     def __init__(self, *args, **kwargs):
@@ -159,7 +171,7 @@ UserStrVarRec2 = _DynamicStructure(
         ListedStaticStringField(
             'c', 'name', help='Name of the string variable.', count=32),
         _Field('l', 'strLen', help='The real size of the following array.'),
-        _Field('c', 'data'),
+        ListedDynamicStrDataField('c', 'data'),
     ])
 
 # From Variables.h

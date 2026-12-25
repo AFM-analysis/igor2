@@ -441,3 +441,28 @@ def test_igor8_long_folder_name_file():
     assert wave.wave['wave']['wData'].shape == (521,)
     wave = usaxs[b'AMC_25_crystalline_04_07_26_229min_0126'][b'DSM_dQ']
     assert wave.wave['wave']['wData'].shape == (506,)
+
+
+@pytest.mark.parametrize("order", ["<", ">"])
+@pytest.mark.parametrize("version,length_format", [(1, 'h'), (2, 'l')])
+def test_string_variables(version, length_format, order):
+    # Layout from Variables.h in PTN003: version 2 stores the string length
+    # as a long and has two more counts (dependent variables) in the header.
+    strings = {
+        b'S_name': b'sample 1',
+        b'S_empty': b'',
+        b'S_one': b'x',
+        b'S_note': b'first\rsecond\x00third',
+        b'S_long': b'0123456789' * (3000 if version == 1 else 4000),
+    }
+    counts = [0, 1, len(strings)] + [0, 0] * (version - 1)
+    payload = struct.pack(
+        '{}{}h'.format(order, 1 + len(counts)), version, *counts)
+    payload += struct.pack(
+        order + '32shhddl', b'V_num', 1, 4, 2.5, 0, 0)
+    for name, value in strings.items():
+        payload += struct.pack(
+            order + '32s' + length_format, name, len(value)) + value
+    filesystem = loadpxp(BytesIO(_pxp_record(1, 0, payload, order)),
+                         initial_byte_order=order)[1]
+    assert filesystem['root'] == {b'V_num': 2.5, **strings}
