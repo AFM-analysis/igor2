@@ -3,7 +3,8 @@ from io import BytesIO
 import numpy as np
 
 from helper import assert_equal_dump_no_whitespace_no_byte, dumpibw
-from helper import data_dir, loadibw, version7_from_version5
+from helper import data_dir, loadibw, retyped_version5
+from helper import version7_from_version5
 
 
 def test_ibw01():
@@ -645,6 +646,39 @@ def test_multidimensional_text_wave():
         [b'dog', b'wolf'],
         [b'fish', b'shark'],
     ]
+
+
+def test_64bit_integer_waves():
+    # Igor Pro 7 added NT_I64 (0x80), which can be combined with
+    # NT_UNSIGNED (0x40) and NT_CMPLX (0x01).
+    complex_int64 = np.dtype([('real', np.int64), ('imag', np.int64)])
+    complex_uint64 = np.dtype([('real', np.uint64), ('imag', np.uint64)])
+    waves = (
+        (0x80, np.array([2**40, -2**40, 3, -4, 2**62], dtype=np.int64)),
+        (0xC0, np.array([2**63 + 5, 1, 2, 3, 4], dtype=np.uint64)),
+        (0x81, np.array([(2**40, -1), (0, 2), (-3, 3), (4, -2**50), (5, 6)],
+                        dtype=complex_int64)),
+        (0xC1, np.array([(2**63, 1), (0, 2), (3, 3), (4, 2**50), (5, 6)],
+                        dtype=complex_uint64)),
+    )
+    cases = (
+        ('<', 'win-version5.ibw'),
+        ('>', 'mac-version5.ibw'),
+    )
+    for order, filename in cases:
+        original = (data_dir / filename).read_bytes()
+        original_wave = loadibw(BytesIO(original))['wave']
+        for wave_type, values in waves:
+            wave = loadibw(BytesIO(
+                retyped_version5(original, values, wave_type, order)))['wave']
+            assert wave['wave_header']['type'] == wave_type
+            assert wave['wData'].dtype.newbyteorder('=') == values.dtype
+            assert wave['wData'].shape == values.shape
+            assert np.array_equal(
+                wave['wData'].astype(values.dtype), values)
+            # the sections after the samples are still found
+            assert wave['note'] == original_wave['note']
+            assert wave['labels'] == original_wave['labels']
 
 
 def test_version7_long_wave_name():
