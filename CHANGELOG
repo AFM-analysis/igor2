@@ -1,6 +1,8 @@
 0.5.18
  - fix: read binary input from standard input in the igorbinarywave
    and igorpackedexperiment CLI tools (#38)
+ - fix: read string variables of version 2 variables records completely
+   instead of only their first character
 0.5.17
  - fix: allow CLI file dumps without the optional matplotlib dependency
  - fix: load packed experiment files on big-endian hosts, and with a
